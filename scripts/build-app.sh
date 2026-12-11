@@ -19,8 +19,11 @@ if [ ! -f "$libusb/lib/libusb-1.0.0.dylib" ]; then
     tar -xjf "$(brew --cache --build-from-source libusb)" -C "$work"
     (
         cd "$work/libusb-$version"
-        ./configure --prefix="$libusb" --disable-static --quiet \
-            CFLAGS="-O2 -mmacosx-version-min=$min_macos" LDFLAGS="-mmacosx-version-min=$min_macos"
+        # pipe2 is only in macOS 27+, but newer SDKs declare it, so configure would pick it and
+        # libusb would crash at startup on older macOS. The -Werror turns any other such call into a build error.
+        ./configure --prefix="$libusb" --disable-static --quiet ac_cv_func_pipe2=no \
+            CFLAGS="-O2 -mmacosx-version-min=$min_macos -Werror=unguarded-availability-new" \
+            LDFLAGS="-mmacosx-version-min=$min_macos"
         make -j"$(sysctl -n hw.ncpu)" --quiet install >/dev/null
     )
     rm -rf "$work"
