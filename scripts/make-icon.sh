@@ -9,7 +9,8 @@ trap 'rm -rf "$work"' EXIT
 
 cp assets/AppIcon.svg "$work/"
 echo '<!doctype html><body style="margin:0"><img src="AppIcon.svg" width="1024" height="1024" style="display:block">' > "$work/render.html"
-"$chrome" --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=1 \
+# Keep the GPU on: Chrome's software renderer draws the shadow's blur with visible ridges.
+"$chrome" --headless=new --hide-scrollbars --force-device-scale-factor=1 \
     --default-background-color=00000000 --window-size=1024,1024 --user-data-dir="$work/profile" \
     --screenshot="$work/1024.png" "file://$work/render.html" >/dev/null 2>&1 || true
 [ -s "$work/1024.png" ] || { echo "Chrome didn't draw the icon" >&2; exit 1; }
