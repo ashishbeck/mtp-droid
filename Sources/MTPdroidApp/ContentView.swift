@@ -4,19 +4,6 @@ import UniformTypeIdentifiers
 
 func bytes(_ n: UInt64) -> String { ByteCountFormatter.string(fromByteCount: Int64(clamping: n), countStyle: .file) }
 
-/// A phone file being dragged out: the drop target gets it once it has been downloaded.
-struct PhoneFile: Transferable, Sendable {
-    let entry: Entry
-    let model: BrowserModel
-
-    static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(exportedContentType: .data) { file in
-            SentTransferredFile(try await file.model.exportForDrag(file.entry))
-        }
-        .suggestedFileName { $0.entry.name }
-    }
-}
-
 struct ContentView: View {
     let model: BrowserModel
     @State private var selection = Set<UInt32>()
@@ -64,43 +51,13 @@ struct ContentView: View {
     }
 
     private var browser: some View {
-        Table(of: Entry.self, selection: $selection) {
-            TableColumn("Name") { entry in
-                Label(entry.name, systemImage: entry.isFolder ? "folder.fill" : "doc")
-            }
-            TableColumn("Size") { entry in
-                Text(entry.isFolder ? "—" : bytes(entry.size))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }
-            .width(min: 70, ideal: 90, max: 130)
-        } rows: {
-            ForEach(model.entries) { entry in
-                TableRow(entry).draggable(PhoneFile(entry: entry, model: model))
-            }
-        }
-        .contextMenu(forSelectionType: UInt32.self) { ids in
-            if ids.isEmpty {
-                Button("New Folder…") { ask(.newFolder) }
-            } else {
-                Button("Download to Downloads") { model.download(ids) }
-                if ids.count == 1, let entry = model.entries.first(where: { ids.contains($0.id) }) {
-                    Button("Rename…") { ask(.rename(entry)) }
-                }
-                Divider()
-                Button("Delete…", role: .destructive) {
-                    selection = ids
-                    confirmingDelete = true
-                }
-            }
-        } primaryAction: { ids in
-            if ids.count == 1, let entry = model.entries.first(where: { ids.contains($0.id) }) { model.open(entry) }
-        }
-        .onDeleteCommand { if !selection.isEmpty { confirmingDelete = true } }
-        .dropDestination(for: URL.self) { urls, _ in
-            model.upload(urls)
-            return true
-        }
+        FileTable(entries: model.entries, model: model, selection: $selection,
+                  rename: { ask(.rename($0)) },
+                  delete: { ids in
+                      selection = ids
+                      confirmingDelete = true
+                  },
+                  newFolder: { ask(.newFolder) })
         .overlay {
             if model.loading && model.entries.isEmpty {
                 ProgressView("Reading the folder…")
