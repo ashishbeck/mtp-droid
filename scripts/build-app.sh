@@ -35,6 +35,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$app/Contents/Resourc
 cp .build/release/MTPdroidApp "$app/Contents/MacOS/MTPdroid"
 cp "$libusb/lib/libusb-1.0.0.dylib" "$app/Contents/Frameworks/"
 cp "$(brew --prefix libusb)/COPYING" "$app/Contents/Resources/libusb-LICENSE.txt"  # LGPL-2.1 notice
+cp assets/AppIcon.icns "$app/Contents/Resources/"  # rebuild it with scripts/make-icon.sh
 
 # Point the app at its own copy of libusb instead of Homebrew's.
 bin="$app/Contents/MacOS/MTPdroid"
@@ -50,6 +51,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
     <key>CFBundleExecutable</key><string>MTPdroid</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundleIdentifier</key><string>io.github.mtpdroid.MTPdroid</string>
     <key>CFBundleName</key><string>MTPdroid</string>
     <key>CFBundlePackageType</key><string>APPL</string>

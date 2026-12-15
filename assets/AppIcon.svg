@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- MTPdroid's app icon: a USB-C plug, tipped about 55° toward the viewer so its opening and its sides
+       are seen from the same angle. Proportions follow a real plug: shell 8.25 × 2.4 mm, 6.65 mm long. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2d5545"/>
+      <stop offset="1" stop-color="#173328"/>
+    </linearGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#6c7075"/>
+      <stop offset=".18" stop-color="#eceef0"/>
+      <stop offset=".45" stop-color="#c3c7cb"/>
+      <stop offset=".78" stop-color="#8d9196"/>
+      <stop offset="1" stop-color="#63676c"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f7f8f9"/>
+      <stop offset="1" stop-color="#bfc3c8"/>
+    </linearGradient>
+    <linearGradient id="hole" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#030404"/>
+      <stop offset="1" stop-color="#1d2023"/>
+    </linearGradient>
+    <linearGradient id="rubber" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fbfaf7"/>
+      <stop offset=".4" stop-color="#e5e2dc"/>
+      <stop offset="1" stop-color="#b3b0a8"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#eeebe5"/>
+    </linearGradient>
+    <clipPath id="body"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+    <filter id="iconShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000" flood-opacity=".3"/>
+    </filter>
+    <filter id="blur22" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="22"/></filter>
+  </defs>
+
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)" filter="url(#iconShadow)"/>
+  <g clip-path="url(#body)">
+    <!-- the plug sits above the surface, so its shadow lands down and to the right -->
+    <g transform="translate(40 44) rotate(45 512 512)" fill="#03110b" opacity=".5" filter="url(#blur22)">
+      <rect x="412" y="276" width="200" height="140" rx="29" ry="24"/>
+      <rect x="367" y="332" width="290" height="424" rx="50" ry="41"/>
+      <rect x="462" y="700" width="100" height="740"/>
+    </g>
+
+    <g transform="translate(14 -14) rotate(45 512 512)">
+      <!-- cable and strain relief, running off the edge -->
+      <rect x="462" y="830" width="100" height="620" fill="url(#rubber)"/>
+      <path d="M414 690 H610 L566 856 Q512 878 458 856 Z" fill="url(#rubber)"/>
+      <!-- overmold: its top surface, then its front face around the shell -->
+      <rect x="367" y="332" width="290" height="424" rx="50" ry="41" fill="url(#rubber)"/>
+      <rect x="386" y="392" width="16" height="320" rx="8" fill="#fff" opacity=".6"/>
+      <rect x="367" y="336" width="290" height="120" rx="50" ry="41" fill="#d3d0c8"/>
+      <rect x="367" y="332" width="290" height="120" rx="50" ry="41" fill="url(#face)"/>
+      <!-- metal shell, coming out of the overmold -->
+      <rect x="412" y="276" width="200" height="140" rx="29" ry="24" fill="url(#metal)"/>
+      <!-- its open end: a thin metal rim around the slot, contacts along the far wall -->
+      <rect x="412" y="276" width="200" height="48" rx="29" ry="24" fill="url(#rim)"/>
+      <rect x="422" y="284" width="180" height="32" rx="19" ry="16" fill="url(#hole)"/>
+      <g fill="#b39558">
+        <rect x="451" y="300" width="5" height="9" rx="1"/>
+        <rect x="463" y="300" width="5" height="9" rx="1"/>
+        <rect x="475" y="300" width="5" height="9" rx="1"/>
+        <rect x="487" y="300" width="5" height="9" rx="1"/>
+        <rect x="499" y="300" width="5" height="9" rx="1"/>
+        <rect x="511" y="300" width="5" height="9" rx="1"/>
+        <rect x="523" y="300" width="5" height="9" rx="1"/>
+        <rect x="535" y="300" width="5" height="9" rx="1"/>
+        <rect x="547" y="300" width="5" height="9" rx="1"/>
+        <rect x="559" y="300" width="5" height="9" rx="1"/>
+        <rect x="571" y="300" width="5" height="9" rx="1"/>
+      </g>
+    </g>
+  </g>
+</svg>
