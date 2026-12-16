@@ -81,6 +81,7 @@ MTPdroid talks MTP, the protocol Android uses for file transfer, directly over U
 | `Sources/mtpdroid` | The command-line tool |
 | `Tests/MTPKitTests` | Tests for the parts that don't need a phone |
 | `scripts/build-app.sh` | Builds the app bundle, including libusb built for macOS 14+ |
+| `assets/AppIcon.svg` | The app icon; `scripts/make-icon.sh` turns it into `AppIcon.icns` (needs Chrome) |
 | `docs/libmtp-patch-plan.md` | A plan to bring the fast listing to libmtp upstream |
 
 ## Known limits
