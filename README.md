@@ -1,3 +1,5 @@
+<img src="assets/AppIcon.svg" width="128" height="128" alt="MTPdroid icon: a white USB-C plug on deep green">
+
 # MTPdroid
 
 A free, open-source Mac app for copying files to and from Android phones over USB: a native
