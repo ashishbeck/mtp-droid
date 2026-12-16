@@ -163,10 +163,12 @@ final class MTPSession {
 
     init(_ usb: USBCandidate, busyHint: String) throws {
         var opened: OpaquePointer?
-        guard libusb_open(usb.device, &opened) == 0, let opened else { throw MTPError("Found a phone but could not open it.\n" + busyHint) }
+        guard libusb_open(usb.device, &opened) == 0, let opened else {
+            throw MTPError(whoHasThePhone(usb) ?? "Found a phone but could not open it.\n" + busyHint)
+        }
         guard libusb_claim_interface(opened, usb.interface) == 0 else {
             libusb_close(opened)
-            throw MTPError("The phone is in use by another app.\n" + busyHint)
+            throw MTPError(whoHasThePhone(usb) ?? "The phone is in use by another app.\n" + busyHint)
         }
         handle = opened
         self.usb = usb
