@@ -151,13 +151,17 @@ struct TransferBar: View {
 
     var body: some View {
         HStack(spacing: 12) {
+            // The name and the bar split the width evenly, so the bar doesn't jump as names change.
             Text(transfer.item)
                 .lineLimit(1)
                 .truncationMode(.middle)
+                .frame(maxWidth: .infinity, alignment: .leading)
             ProgressView(value: Double(min(transfer.done, transfer.total)), total: Double(max(transfer.total, 1)))
+                .frame(maxWidth: .infinity)
             Text("\(bytes(transfer.done)) of \(bytes(transfer.total))")
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
+                .frame(minWidth: 160, alignment: .trailing)
             Button(action: cancel) { Label("Cancel", systemImage: "xmark.circle.fill") }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
