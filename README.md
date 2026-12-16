@@ -59,9 +59,11 @@ File Transfer, OpenMTP, Image Capture and Photos first: only one app can talk to
 swift run mtpdroid devices                                        # is a phone connected?
 swift run mtpdroid ls /                                           # the phone's storage
 swift run mtpdroid ls "/Internal storage/DCIM"                    # a folder
+swift run mtpdroid ls -l "/Internal storage/DCIM"                 # the same, sizes in bytes
 swift run mtpdroid get "/Internal storage/DCIM/Screenshots"       # copy a folder to this Mac
 swift run mtpdroid put ~/Movies/trip.mp4 "/Internal storage/Movies"
 swift run mtpdroid rm -r "/Internal storage/Download/old stuff"   # -r is needed for folders
+swift run mtpdroid rm "/Internal storage/Download/a.jpg" "/Internal storage/Download/b.jpg"  # several at once
 ```
 
 Paths on the phone start with the storage's name, which `mtpdroid ls /` shows. Nothing is ever
