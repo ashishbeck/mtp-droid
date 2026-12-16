@@ -135,20 +135,15 @@ final class BrowserModel {
         }
     }
 
-    /// Copies a file or folder dragged out of the window into a temporary folder; the drop target copies it from there.
-    // shortcut: these copies stay in the temporary folder until macOS clears it; delete them after the drop if disk use matters.
-    func exportForDrag(_ item: Entry) async throws -> URL {
+    /// Copies a file or folder dragged out of the window to where the drop target asked for it.
+    func export(_ item: Entry, to path: String) async throws {
         guard let storage else { throw MTPError("The phone is disconnected.") }
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("MTPdroid-drag/\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let path = (folder.path as NSString).appendingPathComponent(safeFileName(item.name))
         do {
             try await receive(item, storage: storage.id, to: path)
         } catch {
             report(error)
             throw error
         }
-        return URL(fileURLWithPath: path)
     }
 
     private func receive(_ item: Entry, storage: UInt32, to path: String) async throws {
