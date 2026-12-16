@@ -171,7 +171,13 @@ final class MTPSession {
         handle = opened
         self.usb = usb
         drainStaleData()
-        try run(0x1002, [1])  // OpenSession
+        do {
+            try run(0x1002, [1])  // OpenSession
+        } catch {
+            // After an upload was cut off, the phone answers the first OpenSession with General Error; the second works.
+            drainStaleData()
+            try run(0x1002, [1])
+        }
     }
 
     /// A copy cut off mid-transfer (the app quit or crashed, the cable still in) leaves the phone sending the rest
