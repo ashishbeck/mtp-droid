@@ -170,7 +170,26 @@ final class MTPSession {
         }
         handle = opened
         self.usb = usb
-        try run(0x1002, [1])  // OpenSession
+        drainStaleData()
+        do {
+            try run(0x1002, [1])  // OpenSession
+        } catch {
+            // After an upload was cut off, the phone answers the first OpenSession with General Error; the second works.
+            drainStaleData()
+            try run(0x1002, [1])
+        }
+    }
+
+    /// A copy cut off mid-transfer (the app quit or crashed, the cable still in) leaves the phone sending the rest
+    /// of that chunk. Read until it goes quiet, or OpenSession's answer would arrive behind that stale data.
+    private func drainStaleData() {
+        var got: Int32 = 0
+        for _ in 0..<64 {  // 64 MB at most: a chunk is 16 MB
+            let rc = buffer.withUnsafeMutableBufferPointer {
+                libusb_bulk_transfer(handle, usb.inEndpoint, $0.baseAddress, Int32($0.count), &got, 200)
+            }
+            if rc != 0 { return }  // LIBUSB_ERROR_TIMEOUT: nothing left
+        }
     }
 
     deinit {

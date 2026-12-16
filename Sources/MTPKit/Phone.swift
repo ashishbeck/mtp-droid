@@ -30,6 +30,19 @@ public struct TransferProgress: Equatable, Sendable {
     public var total: UInt64
 }
 
+/// An upload's top-level file or folder carries this until it's complete, so a copy cut off midway is never
+/// mistaken for a finished one, and can be found and deleted later.
+let partSuffix = ".mtpdroid-part"
+
+/// Holds the phone path of the upload in progress, so a copy cut off by a force quit, crash or unplug is
+/// deleted on the next connection. Shared by the app and the command-line tool.
+let unfinishedUploadNote: String = {
+    let support = NSSearchPathForDirectoriesInDomains(.applicationSupportDirectory, .userDomainMask, true).first ?? NSTemporaryDirectory()
+    let folder = (support as NSString).appendingPathComponent("MTPdroid")
+    try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+    return (folder as NSString).appendingPathComponent("unfinished-upload")
+}()
+
 /// MTP's handle for "the top level of a storage".
 public let rootID: UInt32 = 0xFFFF_FFFF
 
@@ -75,6 +88,14 @@ public final class Phone {
         _ = try info.take(2)     // functional mode
         let operations = Set(try (0..<(try info.u32())).map { _ in try info.u16() })
         hasPartialTransfers = [0x95C1, 0x95C2, 0x95C4, 0x95C5].allSatisfy(operations.contains)
+        removeUnfinishedUpload()
+    }
+
+    /// Deletes the partial copy left by an upload that was cut off before it could clean up after itself.
+    private func removeUnfinishedUpload() {
+        guard let path = try? String(contentsOfFile: unfinishedUploadNote, encoding: .utf8) else { return }
+        if path.hasSuffix(partSuffix), let (_, entry) = try? locate(path) { try? delete(entry.id) }
+        try? FileManager.default.removeItem(atPath: unfinishedUploadNote)
     }
 
     public var name: String {
@@ -114,6 +135,22 @@ public final class Phone {
         }
         entries[handle] = nil  // Android includes the folder itself at depth 1
         return entries.values.filter { folder != rootID || $0.storage == storage }
+    }
+
+    /// A phone folder's path as `locate` takes it: "/Internal storage/DCIM".
+    func path(of folder: UInt32, storage: UInt32) throws -> String {
+        var names: [String] = []
+        var current = folder
+        while current != rootID, current != 0, names.count < 64 {  // Android's top-level items have parent 0
+            var name = Reader(bytes: try session.data(0x9803, [current, 0xDC07]))  // GetObjectPropValue: ObjectFileName
+            names.insert(try name.string(), at: 0)
+            var parent = Reader(bytes: try session.data(0x9803, [current, 0xDC0B]))  // ParentObject
+            current = try parent.u32()
+        }
+        guard let storageName = try storages().first(where: { $0.id == storage })?.name else {
+            throw MTPError("Lost track of the phone's storage.")
+        }
+        return "/" + ([storageName] + names).joined(separator: "/")
     }
 
     /// "/Internal storage/DCIM" -> that storage's id and the DCIM entry.
@@ -172,15 +209,18 @@ public final class Phone {
     }
 
     /// Copies a Mac file, or a folder with everything in it, into a phone folder. Fails if the name is taken there.
-    /// On an error or a cancel (`CancellationError`) whatever was created on the phone is deleted again.
+    /// On an error or a cancel (`CancellationError`) whatever was created on the phone is deleted again; if this
+    /// process dies first, the next connection deletes it (see `unfinishedUploadNote`).
     /// Returns the bytes copied.
     @discardableResult
     public func upload(_ source: URL, into folder: UInt32, storage: UInt32,
                        progress: @escaping (TransferProgress) -> Void, isCancelled: @escaping () -> Bool) throws -> UInt64 {
-        let name = source.lastPathComponent
-        guard try !children(of: folder, storage: storage).contains(where: { $0.name == name }) else {
+        let name = source.lastPathComponent, partName = name + partSuffix
+        let existing = try children(of: folder, storage: storage)
+        guard !existing.contains(where: { $0.name == name }) else {
             throw MTPError("“\(name)” is already on the phone here. Delete or rename it first.")
         }
+        if let leftover = existing.first(where: { $0.name == partName }) { try delete(leftover.id) }  // from an earlier cut-off copy
         // List everything first, so progress covers the whole copy. Folders come before what's in them.
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .isDirectoryKey, .fileSizeKey]
         var items: [(url: URL, isFolder: Bool, size: UInt64)] = []
@@ -207,20 +247,23 @@ public final class Phone {
         var handles = [key(source.deletingLastPathComponent()): folder]
         var created: UInt32?  // the top-level copy, deleted again if anything fails
         var done: UInt64 = 0
+        try (path(of: folder, storage: storage) + "/" + partName).write(toFile: unfinishedUploadNote, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(atPath: unfinishedUploadNote) }
         do {
-            for item in items {
+            for (index, item) in items.enumerated() {
                 if isCancelled() { throw CancellationError() }
                 guard let parent = handles[key(item.url.deletingLastPathComponent())] else {
                     throw MTPError("Lost track of the folder for \(item.url.path).")
                 }
                 let itemName = item.url.lastPathComponent
+                let phoneName = index == 0 ? partName : itemName  // the top level gets its real name once complete
                 let handle: UInt32
                 if item.isFolder {
-                    handle = try sendObjectInfo(name: itemName, format: 0x3001, size: 0, into: parent, storage: storage)
+                    handle = try sendObjectInfo(name: phoneName, format: 0x3001, size: 0, into: parent, storage: storage)
                     handles[key(item.url)] = handle
                 } else {
                     let before = done
-                    handle = try sendFile(item.url.path, as: itemName, size: item.size, into: parent, storage: storage,
+                    handle = try sendFile(item.url.path, as: phoneName, size: item.size, into: parent, storage: storage,
                                           isCancelled: isCancelled) { n in
                         progress(TransferProgress(item: itemName, done: before + n, total: total))
                     }
@@ -228,6 +271,7 @@ public final class Phone {
                 }
                 if created == nil { created = handle }
             }
+            if let created { try rename(created, to: name) }
         } catch {
             if let created { _ = try? session.run(0x100B, [created, 0]) }  // DeleteObject: remove the partial copy
             throw error

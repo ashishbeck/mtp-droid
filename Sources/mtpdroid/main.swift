@@ -16,7 +16,8 @@ let usage = """
 let cancelled = OSAllocatedUnfairLock(initialState: false)
 signal(SIGINT, SIG_IGN)
 let interrupt = DispatchSource.makeSignalSource(signal: SIGINT, queue: .global())
-interrupt.setEventHandler { cancelled.withLock { $0 = true } }
+// @Sendable keeps it off the main actor that top-level code belongs to: it runs on a global queue.
+interrupt.setEventHandler { @Sendable in cancelled.withLock { $0 = true } }
 interrupt.resume()
 
 func bytes(_ n: UInt64) -> String { ByteCountFormatter.string(fromByteCount: Int64(clamping: n), countStyle: .file) }
