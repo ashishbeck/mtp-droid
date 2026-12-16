@@ -21,9 +21,18 @@ replacement for Google's discontinued Android File Transfer.
 
 ## Requirements
 
-- macOS 14 or later.
+- A Mac with Apple silicon or Intel, on macOS 14 or later.
 - An Android phone set to **File transfer** in its USB notification.
 - To build: Xcode 16 or later (Swift 6) and [Homebrew](https://brew.sh).
+
+## Install
+
+1. Download the latest `MTPdroid-<version>.zip` from
+   [Releases](https://github.com/ashishbeck/mtp-droid/releases), open it, and move MTPdroid to
+   Applications.
+2. Open MTPdroid. The app isn't signed with an Apple Developer ID yet, so macOS stops it the first
+   time: close the message, then go to **System Settings › Privacy & Security**, scroll down and
+   click **Open Anyway** next to MTPdroid. After that it opens normally.
 
 ## Build
 
@@ -33,11 +42,11 @@ git clone https://github.com/ashishbeck/mtp-droid.git
 cd mtp-droid
 swift build             # the library, the command-line tool and the app
 swift test
-scripts/build-app.sh    # makes build/MTPdroid.app, with its own copy of libusb
+scripts/build-app.sh    # makes build/MTPdroid.app for Apple silicon and Intel, with its own libusb
 ```
 
-The app runs on Macs with the same kind of chip as the Mac that built it (Apple silicon or Intel);
-there's no universal build yet.
+Every push to GitHub builds and tests the same way, and a `v*` tag (for example `v0.1.0`)
+publishes the zipped app as a release.
 
 If `swift build` says it can't find libusb, another `pkg-config` (MacPorts', for example) is
 probably hiding Homebrew's. Point it at Homebrew's files and build again:
@@ -82,7 +91,8 @@ MTPdroid talks MTP, the protocol Android uses for file transfer, directly over U
 | `Sources/MTPdroidApp` | The SwiftUI app |
 | `Sources/mtpdroid` | The command-line tool |
 | `Tests/MTPKitTests` | Tests for the parts that don't need a phone |
-| `scripts/build-app.sh` | Builds the app bundle, including libusb built for macOS 14+ |
+| `scripts/build-app.sh` | Builds the app bundle for both chips, including libusb built for macOS 14+ |
+| `.github/workflows/build.yml` | Builds and tests every push; publishes releases from `v*` tags |
 | `assets/AppIcon.svg` | The app icon; `scripts/make-icon.sh` turns it into `AppIcon.icns` (needs Chrome) |
 | `docs/libmtp-patch-plan.md` | A plan to bring the fast listing to libmtp upstream |
 
