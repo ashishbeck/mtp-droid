@@ -140,7 +140,7 @@ public final class Phone {
             let name = try info.string()
             return Storage(id: id, name: name.isEmpty ? "Storage \(id)" : name, free: free, capacity: capacity)
         }
-        if storages.isEmpty { throw MTPError("The phone shows no storage.\n" + connectHint, reason: .locked) }
+        if storages.isEmpty { throw MTPError("The phone shows no storage.\n" + connectHint, reason: .noStorage) }
         return storages
     }
 

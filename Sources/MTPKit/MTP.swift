@@ -14,7 +14,7 @@ public struct MTPError: Error, CustomStringConvertible, Sendable {
 
     public enum Reason: Sendable {
         case noPhone              // nothing on USB in File transfer mode
-        case locked               // found, but Android shows no storage until it's unlocked
+        case noStorage            // found, but sharing no storage: it's locked, or set to Charging only (the S23 looks the same)
         case heldBy([HoldingApp]) // these apps have the phone; empty when macOS doesn't say which
         case heldByCameraService  // macOS's camera service, for a while after Image Capture, Photos or Preview quit
     }

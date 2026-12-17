@@ -20,10 +20,15 @@ struct UnavailableView: View {
                 }
                 Waiting(label: "Looking for your phone…")
             }
-        case .locked?:
-            Notice(title: Text("Unlock your phone"), message: "It's connected, but Android only shares its files while it's unlocked.") {
-                Symbol(name: "lock")
+        case .noStorage?:
+            // A locked phone and one set to Charging only look the same over USB, so this asks for both.
+            Notice(title: Text("Your phone isn't sharing its files")) {
+                Symbol(name: "smartphone")
             } content: {
+                VStack(alignment: .leading, spacing: 14) {
+                    Step(number: 1, text: "Unlock it")
+                    Step(number: 2, text: "Choose **File transfer** in its **USB** notification")
+                }
                 Waiting(label: "Waiting for your phone…")
             }
         case .heldBy(let apps)?:
