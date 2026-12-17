@@ -65,9 +65,23 @@ func parsePropList(_ data: [UInt8], into entries: inout [UInt32: Entry]) throws 
         case (0xDC02, 0x0004): try update { $0.isFolder = try r.u16() == 0x3001 }     // ObjectFormat: Association
         case (0xDC04, 0x0008): try update { $0.size = try r.uint(8) }                 // ObjectSize
         case (0xDC07, 0xFFFF): try update { $0.name = try r.string() }               // ObjectFileName
+        case (0xDC09, 0xFFFF): try update { $0.modified = mtpDate(try r.string()) }  // DateModified
         default: try r.skip(type: type)
         }
     }
+}
+
+/// MTP's DateTime string, "YYYYMMDDThhmmss" plus optional tenths and zone. Android sends the phone's local
+/// time with no zone, read here as the Mac's local time.
+// shortcut: honours a "Z" suffix but not "+hhmm" offsets; Android sends neither, add offsets if a device does.
+func mtpDate(_ s: String) -> Date? {
+    let c = Array(s.utf8)
+    guard c.count >= 15, (0..<15).allSatisfy({ $0 == 8 ? c[$0] == UInt8(ascii: "T") : (48...57).contains(c[$0]) }) else { return nil }
+    func n(_ r: Range<Int>) -> Int { Int(String(decoding: c[r], as: UTF8.self))! }  // all digits, checked above
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = s.hasSuffix("Z") ? .gmt : .current
+    return calendar.date(from: DateComponents(year: n(0..<4), month: n(4..<6), day: n(6..<8),
+                                              hour: n(9..<11), minute: n(11..<13), second: n(13..<15)))
 }
 
 /// Outgoing data phase: its length and a function that fills a buffer and returns how many bytes it wrote.

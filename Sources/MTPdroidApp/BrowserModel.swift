@@ -3,6 +3,8 @@ import MTPKit
 import Observation
 import os
 
+let listingLog = Logger(subsystem: "io.github.mtpdroid.MTPdroid", category: "listing")
+
 /// Owns the phone connection. Its blocking USB calls run on this actor's own serial queue,
 /// so a 30-second transfer never ties up Swift's shared threads.
 actor PhoneService {
@@ -104,12 +106,20 @@ final class BrowserModel {
     func refresh() async {
         guard let storage else { return }
         let folder = folderID
+        let name = path.last?.name ?? storage.name
+        let asked = ContinuousClock.now
         loading = true
         defer { loading = false }
         do {
-            let list = try await service.run { try $0.children(of: folder, storage: storage.id) }
+            let (list, started, fetched) = try await service.run { phone in
+                let started = ContinuousClock.now
+                return (try phone.children(of: folder, storage: storage.id, withDates: true), started, ContinuousClock.now)
+            }
             guard folder == folderID else { return }  // the user moved on while this was loading
-            entries = list.sorted { $0.isFolder != $1.isFolder ? $0.isFolder : $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            let back = ContinuousClock.now
+            entries = list.sorted(by: "name", ascending: true)  // the table re-sorts by whichever column is chosen
+            func ms(_ from: ContinuousClock.Instant, _ to: ContinuousClock.Instant) -> Int { Int((to - from) / .milliseconds(1)) }
+            listingLog.notice("Listed \(name, privacy: .public), \(list.count) items: waited \(ms(asked, started)) ms for the phone, fetched in \(ms(started, fetched)) ms, back on the main thread after \(ms(fetched, back)) ms, sorted in \(ms(back, .now)) ms")
         } catch {
             self.error = Self.message(error)
         }

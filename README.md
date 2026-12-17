@@ -83,7 +83,7 @@ overwritten, and Ctrl-C cancels a copy and removes what was copied so far.
 
 MTPdroid talks MTP, the protocol Android uses for file transfer, directly over USB through libusb.
 
-- **Listing:** one `GetObjectPropList` request per property (name, size, type) for the whole folder,
+- **Listing:** one `GetObjectPropList` request per property (name, size, type, plus date modified for the file list) for the whole folder,
   instead of one or two requests per file.
 - **Copying:** Android's partial-object operations, 16 MB at a time. Chunks are what make Cancel
   work within a second and files over 4 GB possible.
