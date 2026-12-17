@@ -323,7 +323,7 @@ final class MTPSession {
     private func write(_ pointer: UnsafeMutablePointer<UInt8>?, _ count: Int) throws {
         var sent: Int32 = 0
         let rc = libusb_bulk_transfer(handle, usb.outEndpoint, pointer, Int32(count), &sent, 60_000)
-        guard rc == 0, sent == count else { throw MTPError("USB write failed: \(String(cString: libusb_error_name(rc)))") }
+        guard rc == 0, sent == count else { throw usbError("write", rc) }
     }
 
     private func read() throws -> Int {
@@ -331,7 +331,23 @@ final class MTPSession {
         let rc = buffer.withUnsafeMutableBufferPointer {
             libusb_bulk_transfer(handle, usb.inEndpoint, $0.baseAddress, Int32($0.count), &got, 120_000)
         }
-        guard rc == 0 else { throw MTPError("USB read failed: \(String(cString: libusb_error_name(rc)))") }
+        guard rc == 0 else { throw usbError("read", rc) }
         return Int(got)
+    }
+
+    /// The phone vanishing (unplugged, or switched to Charging only) gets a reason, so the app shows its connect screen.
+    private func usbError(_ what: String, _ rc: Int32) -> MTPError {
+        rc == LIBUSB_ERROR_NO_DEVICE.rawValue ? MTPError("The phone was disconnected.", reason: .noPhone)
+            : MTPError("USB \(what) failed: \(String(cString: libusb_error_name(rc)))")
+    }
+
+    /// Whether the device this session opened is still on USB. Switching the phone to Charging only (or back)
+    /// re-attaches it as a new device, so a phone being plugged in doesn't mean this session still works.
+    var isAttached: Bool {
+        var list: UnsafeMutablePointer<OpaquePointer?>?
+        let count = libusb_get_device_list(nil, &list)
+        guard count >= 0 else { return false }
+        defer { libusb_free_device_list(list, 1) }
+        return UnsafeBufferPointer(start: list, count: count).contains { $0 == usb.device }
     }
 }

@@ -99,6 +99,9 @@ public final class Phone {
     /// Android's partial-object operations (GetPartialObject64, SendPartialObject, Begin/EndEditObject).
     private let hasPartialTransfers: Bool
 
+    /// Whether the phone this was opened on is still there: false once it's unplugged or switched to Charging only.
+    public var isAttached: Bool { session.isAttached }
+
     public init() throws {
         // shortcut: opens the first phone found, add a device choice once two phones at a time matters.
         guard let usb = try USBCandidate.all().first else { throw MTPError("No phone found.\n" + connectHint, reason: .noPhone) }
