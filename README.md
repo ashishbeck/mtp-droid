@@ -98,6 +98,7 @@ MTPdroid talks MTP, the protocol Android uses for file transfer, directly over U
 | `scripts/make-dmg.sh` | Packs the app into a disk image with an Applications shortcut (layout in `dmg-settings.py`) |
 | `.github/workflows/build.yml` | Builds and tests every push; publishes releases from `v*` tags |
 | `assets/AppIcon.svg` | The app icon; `scripts/make-icon.sh` turns it into `AppIcon.icns` (needs Chrome) |
+| `assets/dmg-background.svg` | The disk image window's arrow and hint; `scripts/make-icon.sh` renders it to the two PNGs next to it |
 | `docs/libmtp-patch-plan.md` | A plan to bring the fast listing to libmtp upstream |
 
 ## Known limits
