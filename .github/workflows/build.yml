@@ -1,4 +1,4 @@
-# Builds and tests every push, attaches the zipped app to the run, and publishes a release for v* tags.
+# Builds and tests every push, attaches the app's disk image to the run, and publishes a release for v* tags.
 name: Build
 
 on:
@@ -29,23 +29,23 @@ jobs:
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             export VERSION="${GITHUB_REF_NAME#v}"
-            zip="MTPdroid-$VERSION.zip"
+            dmg="MTPdroid-$VERSION.dmg"
           else
-            zip="MTPdroid-${GITHUB_SHA::7}.zip"
+            dmg="MTPdroid-${GITHUB_SHA::7}.dmg"
           fi
           scripts/build-app.sh
-          ditto -c -k --keepParent build/MTPdroid.app "$zip"
-          echo "ZIP=$zip" >> "$GITHUB_ENV"
+          scripts/make-dmg.sh "$dmg"
+          echo "DMG=$dmg" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v7
         with:
           name: MTPdroid
-          path: ${{ env.ZIP }}
+          path: ${{ env.DMG }}
 
       - name: Publish the release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "$ZIP" --title "MTPdroid ${GITHUB_REF_NAME#v}" --generate-notes --notes \
-            "For Macs with Apple silicon or Intel on macOS 14 or later. Unzip, move MTPdroid to Applications, and see [Install](https://github.com/${GITHUB_REPOSITORY}#install) for opening it the first time."
+          gh release create "$GITHUB_REF_NAME" "$DMG" --title "MTPdroid ${GITHUB_REF_NAME#v}" --generate-notes --notes \
+            "For Macs with Apple silicon or Intel on macOS 14 or later. Open the disk image, drag MTPdroid onto Applications, and see [Install](https://github.com/${GITHUB_REPOSITORY}#install) for opening it the first time."
