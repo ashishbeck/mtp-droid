@@ -1,19 +1,23 @@
-# Builds and tests every push, attaches the app's disk image to the run, and publishes a release for v* tags.
+# Builds and tests pull requests, attaches the app's disk image to the run, and publishes a release for v* tags.
+# Merges into main don't build again: a pull request's build already tests it merged into main.
 name: Build
 
 on:
-  push:
-    branches: ['**']
-    tags: ['v*']
   pull_request:
+    paths-ignore: ['**.md', 'docs/**']
+  push:
+    tags: ['v*']
+  workflow_dispatch:  # the "Run workflow" button, to build any branch by hand
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}  # a newer push replaces the run; releases always finish
 
 permissions:
   contents: write  # publishing a release from a v* tag
 
 jobs:
   build:
-    # Branches in this repo already build on push; pull requests only add builds for forks.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7

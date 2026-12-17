@@ -46,8 +46,8 @@ scripts/build-app.sh    # makes build/MTPdroid.app for Apple silicon and Intel, 
 scripts/make-dmg.sh     # packs it into build/MTPdroid.dmg, ready to drag to Applications
 ```
 
-Every push to GitHub builds and tests the same way, and a `v*` tag (for example `v0.1.0`)
-publishes the app's disk image as a release.
+GitHub builds and tests every pull request the same way, and a `v*` tag (for example `v0.1.0`)
+publishes the app's disk image as a release. To build another branch, use Run workflow on the Actions tab.
 
 If `swift build` says it can't find libusb, another `pkg-config` (MacPorts', for example) is
 probably hiding Homebrew's. Point it at Homebrew's files and build again:
@@ -96,7 +96,7 @@ MTPdroid talks MTP, the protocol Android uses for file transfer, directly over U
 | `Tests/MTPKitTests` | Tests for the parts that don't need a phone |
 | `scripts/build-app.sh` | Builds the app bundle for both chips, including libusb built for macOS 14+ |
 | `scripts/make-dmg.sh` | Packs the app into a disk image with an Applications shortcut (layout in `dmg-settings.py`) |
-| `.github/workflows/build.yml` | Builds and tests every push; publishes releases from `v*` tags |
+| `.github/workflows/build.yml` | Builds and tests pull requests; publishes releases from `v*` tags |
 | `assets/AppIcon.svg` | The app icon; `scripts/make-icon.sh` turns it into `AppIcon.icns` (needs Chrome) |
 | `assets/dmg-background.svg` | The disk image window's arrow and hint; `scripts/make-icon.sh` renders it to the two PNGs next to it |
 | `docs/libmtp-patch-plan.md` | A plan to bring the fast listing to libmtp upstream |
