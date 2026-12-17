@@ -34,11 +34,9 @@ struct ContentView: View {
             .navigationSplitViewColumnWidth(min: 180, ideal: 210)
         } detail: {
             if let problem = model.problem {
-                ContentUnavailableView {
-                    Label("No phone connected", systemImage: "iphone.slash")
-                } description: {
-                    Text(problem)
-                }
+                UnavailableView(problem: problem)
+            } else if model.storages.isEmpty {
+                ProgressView("Looking for a phone…")
             } else {
                 browser
             }

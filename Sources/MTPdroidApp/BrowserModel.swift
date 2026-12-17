@@ -41,7 +41,7 @@ final class BrowserModel {
     private(set) var storageID: UInt32?
     private(set) var path: [Entry] = []  // folders from the storage's top level down
     private(set) var entries: [Entry] = []
-    private(set) var problem: String? = "Looking for a phone…"  // why no phone is shown
+    private(set) var problem: (any Error)?  // why no phone is shown; nil while looking for the first time
     private(set) var loading = false
     private(set) var transfer: TransferProgress?
     var error: String?
@@ -60,7 +60,7 @@ final class BrowserModel {
                 storageID = nil
                 path = []
                 entries = []
-                problem = "The phone was unplugged.\n" + connectHint
+                problem = MTPError("The phone was unplugged.", reason: .noPhone)
             }
             try? await Task.sleep(for: .seconds(2))
         }
@@ -74,7 +74,7 @@ final class BrowserModel {
             problem = nil
             select(found.first?.id)
         } catch {
-            problem = Self.message(error)
+            problem = error
         }
     }
 

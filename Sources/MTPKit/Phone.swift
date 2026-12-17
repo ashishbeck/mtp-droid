@@ -101,7 +101,7 @@ public final class Phone {
 
     public init() throws {
         // shortcut: opens the first phone found, add a device choice once two phones at a time matters.
-        guard let usb = try USBCandidate.all().first else { throw MTPError("No phone found.\n" + connectHint) }
+        guard let usb = try USBCandidate.all().first else { throw MTPError("No phone found.\n" + connectHint, reason: .noPhone) }
         session = try MTPSession(usb, busyHint: connectHint)
         var info = Reader(bytes: try session.data(0x1001, []))  // GetDeviceInfo
         _ = try info.take(8)     // standard version, vendor extension id and version
@@ -137,7 +137,7 @@ public final class Phone {
             let name = try info.string()
             return Storage(id: id, name: name.isEmpty ? "Storage \(id)" : name, free: free, capacity: capacity)
         }
-        if storages.isEmpty { throw MTPError("The phone shows no storage.\n" + connectHint) }
+        if storages.isEmpty { throw MTPError("The phone shows no storage.\n" + connectHint, reason: .locked) }
         return storages
     }
 

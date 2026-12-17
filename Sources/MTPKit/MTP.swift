@@ -4,7 +4,20 @@ import Foundation
 
 public struct MTPError: Error, CustomStringConvertible, Sendable {
     public let description: String
-    public init(_ description: String) { self.description = description }
+    /// Why the phone can't be used, for the app to explain with more than `description`'s text.
+    public var reason: Reason?
+
+    public init(_ description: String, reason: Reason? = nil) {
+        self.description = description
+        self.reason = reason
+    }
+
+    public enum Reason: Sendable {
+        case noPhone              // nothing on USB in File transfer mode
+        case locked               // found, but Android shows no storage until it's unlocked
+        case heldBy([HoldingApp]) // these apps have the phone; empty when macOS doesn't say which
+        case heldByCameraService  // macOS's camera service, for a while after Image Capture, Photos or Preview quit
+    }
 }
 
 let usbReady = libusb_init(nil) == 0
@@ -178,11 +191,11 @@ final class MTPSession {
     init(_ usb: USBCandidate, busyHint: String) throws {
         var opened: OpaquePointer?
         guard libusb_open(usb.device, &opened) == 0, let opened else {
-            throw MTPError(whoHasThePhone(usb) ?? "Found a phone but could not open it.\n" + busyHint)
+            throw whoHasThePhone(usb) ?? MTPError("Found a phone but could not open it.\n" + busyHint)
         }
         guard libusb_claim_interface(opened, usb.interface) == 0 else {
             libusb_close(opened)
-            throw MTPError(whoHasThePhone(usb) ?? "The phone is in use by another app.\n" + busyHint)
+            throw whoHasThePhone(usb) ?? MTPError("The phone is in use by another app.\n" + busyHint, reason: .heldBy([]))
         }
         handle = opened
         self.usb = usb
