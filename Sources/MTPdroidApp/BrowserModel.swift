@@ -107,7 +107,7 @@ final class BrowserModel {
         loading = true
         defer { loading = false }
         do {
-            let list = try await service.run { try $0.children(of: folder, storage: storage.id) }
+            let list = try await service.run { try $0.children(of: folder, storage: storage.id, withDates: true) }
             guard folder == folderID else { return }  // the user moved on while this was loading
             entries = list.sorted(by: "name", ascending: true)  // the table re-sorts by whichever column is chosen
         } catch {

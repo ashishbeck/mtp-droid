@@ -137,14 +137,20 @@ public final class Phone {
         return storages
     }
 
+    /// Lists a folder's names, sizes and types, plus modification dates if asked: only the file list shows them,
+    /// and on a Galaxy S23 they cost as much as the other three together (1.4 s of 3.1 s for 11,208 files).
+    public func children(of folder: UInt32, storage: UInt32, withDates: Bool = false) throws -> [Entry] {
+        try list(folder, storage: storage, [0xDC07, 0xDC04, 0xDC02] + (withDates ? [0xDC09] : []))  // name, size, format, date
+    }
+
     /// Lists a folder with one GetObjectPropList request per property, instead of a request per file:
-    /// 11,206 files took 5 s this way versus 128 s file by file on a Galaxy S23.
+    /// on a Galaxy S23, 11,208 files take 1.7 s this way for name, size and type, versus 128 s file by file.
     // shortcut: needs GetObjectPropList (every Android since 4.0); add a GetObjectInfo fallback if a device lacks it.
-    public func children(of folder: UInt32, storage: UInt32) throws -> [Entry] {
+    func list(_ folder: UInt32, storage: UInt32, _ wanted: [UInt32]) throws -> [Entry] {
         // Android lists a storage's top level with handle 0; 0xFFFFFFFF makes it scan the whole phone first.
         let handle = folder == rootID ? 0 : folder
         // One property per request: asking for all at once (0xFFFFFFFF) failed on big folders with 0xA801.
-        var properties: [UInt32] = [0xDC07, 0xDC04, 0xDC02, 0xDC09]  // name, size, format, date modified
+        var properties = wanted
         if folder == rootID { properties.append(0xDC01) }   // handle 0 returns every storage's top level
         var entries: [UInt32: Entry] = [:]
         for property in properties {
@@ -233,7 +239,7 @@ public final class Phone {
     public func upload(_ source: URL, into folder: UInt32, storage: UInt32,
                        progress: @escaping (TransferProgress) -> Void, isCancelled: @escaping () -> Bool) throws -> UInt64 {
         let name = source.lastPathComponent, partName = name + partSuffix
-        let existing = try children(of: folder, storage: storage)
+        let existing = try list(folder, storage: storage, [0xDC07])  // names only: 0.2 s for 11,208 files, not 1.7 s
         guard !existing.contains(where: { $0.name == name }) else {
             throw MTPError("“\(name)” is already on the phone here. Delete or rename it first.")
         }
