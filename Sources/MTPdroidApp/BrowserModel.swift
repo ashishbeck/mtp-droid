@@ -109,7 +109,7 @@ final class BrowserModel {
         do {
             let list = try await service.run { try $0.children(of: folder, storage: storage.id) }
             guard folder == folderID else { return }  // the user moved on while this was loading
-            entries = list.sorted { $0.isFolder != $1.isFolder ? $0.isFolder : $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            entries = list.sorted(by: "name", ascending: true)  // the table re-sorts by whichever column is chosen
         } catch {
             self.error = Self.message(error)
         }

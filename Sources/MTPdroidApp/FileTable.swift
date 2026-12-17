@@ -20,13 +20,22 @@ struct FileTable: NSViewRepresentable {
         let table = KeyTable()
         let name = NSTableColumn(identifier: .init("name"))
         name.title = "Name"
+        let modified = NSTableColumn(identifier: .init("modified"))
+        modified.title = "Date Modified"
+        modified.minWidth = 100
+        modified.width = 170
+        modified.maxWidth = 220
         let size = NSTableColumn(identifier: .init("size"))
         size.title = "Size"
         size.minWidth = 70
         size.width = 90
         size.maxWidth = 130
-        table.addTableColumn(name)
-        table.addTableColumn(size)
+        // Clicking a header sorts by it and clicking again reverses, as in Finder, where dates and sizes start newest and largest first.
+        name.sortDescriptorPrototype = NSSortDescriptor(key: "name", ascending: true)
+        modified.sortDescriptorPrototype = NSSortDescriptor(key: "modified", ascending: false)
+        size.sortDescriptorPrototype = NSSortDescriptor(key: "size", ascending: false)
+        for column in [name, modified, size] { table.addTableColumn(column) }
+        table.sortDescriptors = [NSSortDescriptor(key: "name", ascending: true)]
         table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
         table.allowsMultipleSelection = true
         table.usesAlternatingRowBackgroundColors = true
@@ -54,18 +63,20 @@ struct FileTable: NSViewRepresentable {
         guard let table = coordinator.table else { return }
         coordinator.updating = true
         defer { coordinator.updating = false }
-        if coordinator.entries != entries {
-            coordinator.entries = entries
-            table.reloadData()
+        if coordinator.source != entries {
+            coordinator.source = entries
+            coordinator.sortAndReload()
         }
-        let rows = IndexSet(entries.indices.filter { selection.contains(entries[$0].id) })
+        let shown = coordinator.entries
+        let rows = IndexSet(shown.indices.filter { selection.contains(shown[$0].id) })
         if table.selectedRowIndexes != rows { table.selectRowIndexes(rows, byExtendingSelection: false) }
     }
 
     @MainActor
     final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate, NSFilePromiseProviderDelegate {
         var parent: FileTable
-        var entries: [Entry] = []
+        var source: [Entry] = []  // as the model lists them
+        var entries: [Entry] = []  // as shown, in the order the column headers ask for
         weak var table: NSTableView?
         var updating = false
 
@@ -73,18 +84,46 @@ struct FileTable: NSViewRepresentable {
 
         func numberOfRows(in tableView: NSTableView) -> Int { entries.count }
 
+        func tableView(_ tableView: NSTableView, sortDescriptorsDidChange oldDescriptors: [NSSortDescriptor]) {
+            sortAndReload()
+        }
+
+        /// Re-sorts by the chosen column and keeps the same items selected, now at their new rows.
+        func sortAndReload() {
+            guard let table else { return }
+            let sort = table.sortDescriptors.first
+            entries = source.sorted(by: sort?.key ?? "name", ascending: sort?.ascending ?? true)
+            let wasUpdating = updating
+            updating = true
+            defer { updating = wasUpdating }
+            table.reloadData()
+            let selected = parent.selection
+            table.selectRowIndexes(IndexSet(entries.indices.filter { selected.contains(entries[$0].id) }), byExtendingSelection: false)
+        }
+
+        private static let dateFormat: DateFormatter = {
+            let format = DateFormatter()
+            format.dateStyle = .medium
+            format.timeStyle = .short
+            format.doesRelativeDateFormatting = true  // "Today at 15:21", as Finder shows it
+            return format
+        }()
+
         func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
             guard let column else { return nil }
             let entry = entries[row]
             let isName = column.identifier.rawValue == "name"
             let cell = tableView.makeView(withIdentifier: column.identifier, owner: nil) as? NSTableCellView
                 ?? Self.makeCell(column.identifier, withIcon: isName)
-            if isName {
+            switch column.identifier.rawValue {
+            case "name":
                 cell.textField?.stringValue = entry.name
                 cell.imageView?.image = NSImage(systemSymbolName: entry.isFolder ? "folder.fill" : "doc",
                                                 accessibilityDescription: entry.isFolder ? "Folder" : "File")
-            } else {
+            case "size":
                 cell.textField?.stringValue = entry.isFolder ? "—" : bytes(entry.size)
+            default:
+                cell.textField?.stringValue = entry.modified.map(Self.dateFormat.string) ?? "—"
             }
             return cell
         }

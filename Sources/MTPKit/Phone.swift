@@ -6,13 +6,30 @@ public struct Entry: Hashable, Identifiable, Sendable {
     public var size: UInt64
     public var isFolder: Bool
     public var storage: UInt32
+    public var modified: Date?
 
-    public init(id: UInt32, name: String, size: UInt64, isFolder: Bool, storage: UInt32 = 0) {
+    public init(id: UInt32, name: String, size: UInt64, isFolder: Bool, storage: UInt32 = 0, modified: Date? = nil) {
         self.id = id
         self.name = name
         self.size = size
         self.isFolder = isFolder
         self.storage = storage
+        self.modified = modified
+    }
+}
+
+extension [Entry] {
+    /// Finder's order with "Keep folders on top": folders first, then by "name", "size" or "modified"
+    /// (the table's sort keys), with the name breaking ties. Entries without a date count as oldest.
+    public func sorted(by key: String, ascending: Bool) -> [Entry] {
+        sorted { a, b in
+            if a.isFolder != b.isFolder { return a.isFolder }
+            var order = ComparisonResult.orderedSame
+            if key == "size", a.size != b.size { order = a.size < b.size ? .orderedAscending : .orderedDescending }
+            if key == "modified" { order = (a.modified ?? .distantPast).compare(b.modified ?? .distantPast) }
+            if order == .orderedSame { order = a.name.localizedStandardCompare(b.name) }
+            return order == (ascending ? .orderedAscending : .orderedDescending)
+        }
     }
 }
 
@@ -127,7 +144,7 @@ public final class Phone {
         // Android lists a storage's top level with handle 0; 0xFFFFFFFF makes it scan the whole phone first.
         let handle = folder == rootID ? 0 : folder
         // One property per request: asking for all at once (0xFFFFFFFF) failed on big folders with 0xA801.
-        var properties: [UInt32] = [0xDC07, 0xDC04, 0xDC02]  // name, size, format
+        var properties: [UInt32] = [0xDC07, 0xDC04, 0xDC02, 0xDC09]  // name, size, format, date modified
         if folder == rootID { properties.append(0xDC01) }   // handle 0 returns every storage's top level
         var entries: [UInt32: Entry] = [:]
         for property in properties {

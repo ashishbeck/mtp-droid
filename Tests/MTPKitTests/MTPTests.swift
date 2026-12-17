@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import MTPKit
 
@@ -46,4 +47,31 @@ import Testing
     var r = Reader(bytes: try mtpString("") + mtpString("x"))
     #expect(try r.string() == "")
     #expect(try r.string() == "x")
+}
+
+@Test func datesFromThePhoneAreLocalTimeUnlessMarkedUTC() throws {
+    let d = le(1) + le(7) + le16(0xDC09) + le16(0xFFFF) + (try mtpString("20261217T145602"))
+    var entries: [UInt32: Entry] = [:]
+    try parsePropList(d, into: &entries)
+    let local = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: try #require(entries[7]?.modified))
+    #expect([local.year, local.month, local.day, local.hour, local.minute, local.second] == [2026, 12, 17, 14, 56, 2])
+    #expect(mtpDate("20261217T145602.5Z") == Date(timeIntervalSince1970: 1_797_519_362))
+    for bad in ["", "2026", "2026-12-17T14:56", "20261217X145602", "+0261217T145602", "2026T217T145602"] {
+        #expect(mtpDate(bad) == nil)
+    }
+}
+
+@Test func sortingKeepsFoldersOnTopAndBreaksTiesByName() {
+    let old = Date(timeIntervalSince1970: 0), new = Date(timeIntervalSince1970: 1)
+    let list = [
+        Entry(id: 1, name: "b.txt", size: 5, isFolder: false, modified: new),
+        Entry(id: 2, name: "Zed", size: 0, isFolder: true),
+        Entry(id: 3, name: "a10.txt", size: 5, isFolder: false, modified: old),
+        Entry(id: 4, name: "a9.txt", size: 9, isFolder: false),
+        Entry(id: 5, name: "Alpha", size: 0, isFolder: true),
+    ]
+    #expect(list.sorted(by: "name", ascending: true).map(\.id) == [5, 2, 4, 3, 1])  // a9 before a10, like Finder
+    #expect(list.sorted(by: "name", ascending: false).map(\.id) == [2, 5, 1, 3, 4])
+    #expect(list.sorted(by: "size", ascending: false).map(\.id) == [2, 5, 4, 1, 3])
+    #expect(list.sorted(by: "modified", ascending: false).map(\.id) == [2, 5, 1, 3, 4])  // no date sorts as oldest
 }
