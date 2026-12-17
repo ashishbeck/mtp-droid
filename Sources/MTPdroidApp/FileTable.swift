@@ -91,6 +91,8 @@ struct FileTable: NSViewRepresentable {
         /// Re-sorts by the chosen column and keeps the same items selected, now at their new rows.
         func sortAndReload() {
             guard let table else { return }
+            let start = ContinuousClock.now
+            defer { listingLog.notice("Table: sorted and reloaded \(self.entries.count) rows in \(Int((.now - start) / .milliseconds(1))) ms") }
             let sort = table.sortDescriptors.first
             entries = source.sorted(by: sort?.key ?? "name", ascending: sort?.ascending ?? true)
             let wasUpdating = updating

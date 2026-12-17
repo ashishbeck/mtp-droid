@@ -1,4 +1,8 @@
 import Foundation
+import os
+
+/// Timings for folder listings, in the system log: `log show --last 10m --predicate 'subsystem == "io.github.mtpdroid.MTPdroid"'`
+let listingLog = Logger(subsystem: "io.github.mtpdroid.MTPdroid", category: "listing")
 
 public struct Entry: Hashable, Identifiable, Sendable {
     public var id: UInt32
@@ -154,7 +158,10 @@ public final class Phone {
         if folder == rootID { properties.append(0xDC01) }   // handle 0 returns every storage's top level
         var entries: [UInt32: Entry] = [:]
         for property in properties {
-            try parsePropList(try session.data(0x9805, [handle, 0, property, 0, 1]), into: &entries)
+            let start = ContinuousClock.now
+            let data = try session.data(0x9805, [handle, 0, property, 0, 1])
+            listingLog.notice("Folder \(handle) property \(String(format: "0x%04X", property), privacy: .public): \(Int((.now - start) / .milliseconds(1))) ms, \(data.count) bytes")
+            try parsePropList(data, into: &entries)
         }
         entries[handle] = nil  // Android includes the folder itself at depth 1
         return entries.values.filter { folder != rootID || $0.storage == storage }
