@@ -27,9 +27,9 @@ replacement for Google's discontinued Android File Transfer.
 
 ## Install
 
-1. Download the latest `MTPdroid-<version>.zip` from
-   [Releases](https://github.com/ashishbeck/mtp-droid/releases), open it, and move MTPdroid to
-   Applications.
+1. Download the latest `MTPdroid-<version>.dmg` from
+   [Releases](https://github.com/ashishbeck/mtp-droid/releases), open it, and drag MTPdroid onto the
+   Applications folder next to it.
 2. Open MTPdroid. The app isn't signed with an Apple Developer ID yet, so macOS stops it the first
    time: close the message, then go to **System Settings › Privacy & Security**, scroll down and
    click **Open Anyway** next to MTPdroid. After that it opens normally.
@@ -43,10 +43,11 @@ cd mtp-droid
 swift build             # the library, the command-line tool and the app
 swift test
 scripts/build-app.sh    # makes build/MTPdroid.app for Apple silicon and Intel, with its own libusb
+scripts/make-dmg.sh     # packs it into build/MTPdroid.dmg, ready to drag to Applications
 ```
 
 Every push to GitHub builds and tests the same way, and a `v*` tag (for example `v0.1.0`)
-publishes the zipped app as a release.
+publishes the app's disk image as a release.
 
 If `swift build` says it can't find libusb, another `pkg-config` (MacPorts', for example) is
 probably hiding Homebrew's. Point it at Homebrew's files and build again:
@@ -94,6 +95,7 @@ MTPdroid talks MTP, the protocol Android uses for file transfer, directly over U
 | `Sources/mtpdroid` | The command-line tool |
 | `Tests/MTPKitTests` | Tests for the parts that don't need a phone |
 | `scripts/build-app.sh` | Builds the app bundle for both chips, including libusb built for macOS 14+ |
+| `scripts/make-dmg.sh` | Packs the app into a disk image with an Applications shortcut (layout in `dmg-settings.py`) |
 | `.github/workflows/build.yml` | Builds and tests every push; publishes releases from `v*` tags |
 | `assets/AppIcon.svg` | The app icon; `scripts/make-icon.sh` turns it into `AppIcon.icns` (needs Chrome) |
 | `docs/libmtp-patch-plan.md` | A plan to bring the fast listing to libmtp upstream |
