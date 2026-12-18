@@ -35,7 +35,10 @@ struct FileTable: NSViewRepresentable {
         modified.sortDescriptorPrototype = NSSortDescriptor(key: "modified", ascending: false)
         size.sortDescriptorPrototype = NSSortDescriptor(key: "size", ascending: false)
         for column in [name, modified, size] { table.addTableColumn(column) }
-        table.sortDescriptors = [NSSortDescriptor(key: "name", ascending: true)]
+        // AppKit saves the sort order and column widths in the app's preferences and restores them here.
+        table.autosaveTableColumns = true
+        table.autosaveName = "Files"
+        if table.sortDescriptors.isEmpty { table.sortDescriptors = [NSSortDescriptor(key: "name", ascending: true)] }
         table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
         table.allowsMultipleSelection = true
         table.usesAlternatingRowBackgroundColors = true
