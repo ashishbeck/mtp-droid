@@ -24,12 +24,21 @@ func whoHasThePhone(_ usb: USBCandidate) -> MTPError? {
         guard !open.isEmpty else {
             // It keeps the phone for up to a minute after the last of those apps quits.
             return MTPError("macOS's camera service still has the phone after Image Capture, Photos or Preview used it. It usually lets go within a minute.",
-                            reason: .heldByCameraService)
+                            reason: .heldByCameraService(pid))
         }
         return heldBy(open)
     }
     let path = appPath(pid)
     return heldBy([HoldingApp(name: path.map(appName) ?? parts[1], path: path)])
+}
+
+/// Stops macOS's camera service so it lets go of the phone now instead of within a minute. launchd starts it
+/// again whenever Image Capture, Photos or Preview next need it.
+public func releaseCameraService(pid: pid_t) {
+    var path = [UInt8](repeating: 0, count: Int(4 * MAXPATHLEN))
+    guard proc_pidpath(pid, &path, UInt32(path.count)) > 0,
+          String(decoding: path.prefix { $0 != 0 }, as: UTF8.self) == "/usr/libexec/ptpcamerad" else { return }  // a stale pid
+    kill(pid, SIGTERM)
 }
 
 private func heldBy(_ apps: [HoldingApp]) -> MTPError {

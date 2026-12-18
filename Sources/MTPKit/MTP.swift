@@ -16,7 +16,7 @@ public struct MTPError: Error, CustomStringConvertible, Sendable {
         case noPhone              // nothing on USB in File transfer mode
         case noStorage            // found, but sharing no storage: it's locked, or set to Charging only (the S23 looks the same)
         case heldBy([HoldingApp]) // these apps have the phone; empty when macOS doesn't say which
-        case heldByCameraService  // macOS's camera service, for a while after Image Capture, Photos or Preview quit
+        case heldByCameraService(pid_t)  // macOS's camera service, for a while after Image Capture, Photos or Preview quit
     }
 }
 

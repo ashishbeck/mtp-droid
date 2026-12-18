@@ -33,11 +33,14 @@ struct UnavailableView: View {
             }
         case .heldBy(let apps)?:
             HeldBy(apps: apps)
-        case .heldByCameraService?:
+        case .heldByCameraService(let pid)?:
             Notice(title: Text("macOS is still holding your phone"),
-                   message: "Image Capture, Photos or Preview used it a moment ago. macOS lets go of it within about a minute.") {
+                   message: "Image Capture, Photos or Preview used it a moment ago. macOS lets go of it within about a minute, or right away with Release Now.") {
                 Symbol(name: "hourglass")
             } content: {
+                Button("Release Now") { releaseCameraService(pid: pid) }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
                 Waiting(label: "Waiting for macOS…")
             }
         case nil:
