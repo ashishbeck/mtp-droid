@@ -208,22 +208,27 @@ public final class Phone {
         guard !FileManager.default.fileExists(atPath: destination) else {
             throw MTPError("Already exists, not overwriting: \(destination)")
         }
-        // List everything first, so progress covers the whole copy.
-        var folders: [String] = []
+        // List everything first, so progress covers the whole copy. Folders come before what's in them.
+        var folders: [(entry: Entry, path: String)] = []
         var files: [(entry: Entry, path: String)] = []
         func plan(_ entry: Entry, at path: String) throws {
             if isCancelled() { throw CancellationError() }
             guard entry.isFolder else { return files.append((entry, path)) }
-            folders.append(path)
-            for child in try children(of: entry.id, storage: storage) {
+            folders.append((entry, path))
+            for child in try children(of: entry.id, storage: storage, withDates: true) {
                 try plan(child, at: (path as NSString).appendingPathComponent(safeFileName(child.name)))
             }
         }
-        try plan(item, at: destination)
+        var top = item
+        if top.modified == nil {  // the CLI finds its item by path, without dates
+            var value = Reader(bytes: try session.data(0x9803, [item.id, 0xDC09]))  // GetObjectPropValue: DateModified
+            top.modified = mtpDate(try value.string())
+        }
+        try plan(top, at: destination)
         let total = files.reduce(0) { $0 + $1.entry.size }
         progress(TransferProgress(item: item.name, done: 0, total: total))
         do {
-            for folder in folders where mkdir(folder, 0o755) != 0 {  // not FileManager: it decomposes names too
+            for (_, folder) in folders where mkdir(folder, 0o755) != 0 {  // not FileManager: it decomposes names too
                 throw MTPError("Could not create \(folder): \(String(cString: strerror(errno)))")
             }
             var done: UInt64 = 0
@@ -232,8 +237,11 @@ public final class Phone {
                 try receiveFile(entry, to: path, isCancelled: isCancelled) { n in
                     progress(TransferProgress(item: entry.name, done: before + n, total: total))
                 }
+                setModified(path, entry.modified)
                 done += entry.size
             }
+            // Innermost first: writing into a folder changes its date.
+            for (entry, path) in folders.reversed() { setModified(path, entry.modified) }
         } catch {
             try? FileManager.default.removeItem(atPath: destination)  // never leave a partial copy behind
             throw error
@@ -351,6 +359,13 @@ public final class Phone {
             try session.run(0x1009, [file.id], receive: write)  // GetObject: all at once, can't stop midway
         }
         guard done == file.size else { throw MTPError("\(file.name): got \(done) of \(file.size) bytes.") }
+    }
+
+    /// Gives a downloaded file or folder the phone's modification date, as Finder keeps dates when it copies.
+    private func setModified(_ path: String, _ date: Date?) {
+        guard let date else { return }
+        let time = timeval(tv_sec: Int(date.timeIntervalSince1970), tv_usec: 0)
+        utimes(path, [time, time])  // access and modification; a file without the date is still a good copy
     }
 
     /// Sends one Mac file into a phone folder and returns the new file's handle.
