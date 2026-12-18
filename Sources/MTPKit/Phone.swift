@@ -102,9 +102,16 @@ public final class Phone {
     /// Whether the phone this was opened on is still there: false once it's unplugged or switched to Charging only.
     public var isAttached: Bool { session.isAttached }
 
-    public init() throws {
-        // shortcut: opens the first phone found, add a device choice once two phones at a time matters.
+    /// Whether this phone is the device `usb` was found on.
+    public func isOn(_ usb: USBCandidate) -> Bool { session.isOn(usb) }
+
+    /// Opens the first phone found, for the CLI; the app opens each phone it finds with `init(_:)`.
+    public convenience init() throws {
         guard let usb = try USBCandidate.all().first else { throw MTPError("No phone found.\n" + connectHint, reason: .noPhone) }
+        try self.init(usb)
+    }
+
+    public init(_ usb: USBCandidate) throws {
         session = try MTPSession(usb, busyHint: connectHint)
         var info = Reader(bytes: try session.data(0x1001, []))  // GetDeviceInfo
         _ = try info.take(8)     // standard version, vendor extension id and version

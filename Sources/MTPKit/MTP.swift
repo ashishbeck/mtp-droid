@@ -134,6 +134,9 @@ public final class USBCandidate {
 
     deinit { libusb_unref_device(device) }
 
+    /// True for two interfaces of one device, and for the same device found twice.
+    public func isSameDevice(as other: USBCandidate) -> Bool { device == other.device }
+
     public static func all() throws -> [USBCandidate] {
         guard usbReady else { throw MTPError("Could not start libusb.") }
         var list: UnsafeMutablePointer<OpaquePointer?>?
@@ -340,6 +343,8 @@ final class MTPSession {
         rc == LIBUSB_ERROR_NO_DEVICE.rawValue ? MTPError("The phone was disconnected.", reason: .noPhone)
             : MTPError("USB \(what) failed: \(String(cString: libusb_error_name(rc)))")
     }
+
+    func isOn(_ other: USBCandidate) -> Bool { other.isSameDevice(as: usb) }
 
     /// Whether the device this session opened is still on USB. Switching the phone to Charging only (or back)
     /// re-attaches it as a new device, so a phone being plugged in doesn't mean this session still works.
