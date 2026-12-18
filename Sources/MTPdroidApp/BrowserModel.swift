@@ -49,16 +49,45 @@ final class BrowserModel {
     var storage: Storage? { storages.first { $0.id == storageID } }
     private var folderID: UInt32 { path.last?.id ?? rootID }
 
-    // shortcut: polls USB every 2 s; switch to IOKit or libusb hotplug notifications if it shows up in battery use.
+    /// Connects when a phone shows up and notices when it goes. USB plug events trigger a check at once; while
+    /// there's no usable phone, a check every 2 s also catches what USB doesn't announce: an unlock, another app quitting.
     func watchForPhone() async {
-        while !Task.isCancelled {
+        await withDiscardingTaskGroup { group in
+            group.addTask {
+                for await _ in usbChanges() {
+                    listingLog.notice("USB change")
+                    // libusb learns of the change on its own thread, so look again shortly after too.
+                    for delay in [0.0, 0.5, 2.0] {
+                        try? await Task.sleep(for: .seconds(delay))
+                        await self.check()
+                    }
+                }
+            }
+            group.addTask {
+                while !Task.isCancelled {
+                    if await self.storages.isEmpty { await self.check() }
+                    try? await Task.sleep(for: .seconds(2))
+                }
+            }
+        }
+    }
+
+    private var checking = false
+    private var checkAgain = false
+
+    /// One check at a time: one asked for while another runs makes that one go around again.
+    private func check() async {
+        if checking { return checkAgain = true }
+        checking = true
+        defer { checking = false }
+        repeat {
+            checkAgain = false
             if storages.isEmpty {
                 await connect()
             } else if await !service.isAttached() {
                 await lose(MTPError("The phone was unplugged or switched to Charging only.", reason: .noPhone))
             }
-            try? await Task.sleep(for: .seconds(2))
-        }
+        } while checkAgain
     }
 
     private func connect() async {
