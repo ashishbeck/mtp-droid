@@ -99,9 +99,12 @@ public final class Phone {
     /// Android's partial-object operations (GetPartialObject64, SendPartialObject, Begin/EndEditObject).
     private let hasPartialTransfers: Bool
 
+    /// Whether the phone this was opened on is still there: false once it's unplugged or switched to Charging only.
+    public var isAttached: Bool { session.isAttached }
+
     public init() throws {
         // shortcut: opens the first phone found, add a device choice once two phones at a time matters.
-        guard let usb = try USBCandidate.all().first else { throw MTPError("No phone found.\n" + connectHint) }
+        guard let usb = try USBCandidate.all().first else { throw MTPError("No phone found.\n" + connectHint, reason: .noPhone) }
         session = try MTPSession(usb, busyHint: connectHint)
         var info = Reader(bytes: try session.data(0x1001, []))  // GetDeviceInfo
         _ = try info.take(8)     // standard version, vendor extension id and version
@@ -137,7 +140,7 @@ public final class Phone {
             let name = try info.string()
             return Storage(id: id, name: name.isEmpty ? "Storage \(id)" : name, free: free, capacity: capacity)
         }
-        if storages.isEmpty { throw MTPError("The phone shows no storage.\n" + connectHint) }
+        if storages.isEmpty { throw MTPError("The phone shows no storage.\n" + connectHint, reason: .noStorage) }
         return storages
     }
 

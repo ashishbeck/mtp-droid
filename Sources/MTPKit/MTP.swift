@@ -4,7 +4,20 @@ import Foundation
 
 public struct MTPError: Error, CustomStringConvertible, Sendable {
     public let description: String
-    public init(_ description: String) { self.description = description }
+    /// Why the phone can't be used, for the app to explain with more than `description`'s text.
+    public var reason: Reason?
+
+    public init(_ description: String, reason: Reason? = nil) {
+        self.description = description
+        self.reason = reason
+    }
+
+    public enum Reason: Sendable {
+        case noPhone              // nothing on USB in File transfer mode
+        case noStorage            // found, but sharing no storage: it's locked, or set to Charging only (the S23 looks the same)
+        case heldBy([HoldingApp]) // these apps have the phone; empty when macOS doesn't say which
+        case heldByCameraService  // macOS's camera service, for a while after Image Capture, Photos or Preview quit
+    }
 }
 
 let usbReady = libusb_init(nil) == 0
@@ -178,11 +191,11 @@ final class MTPSession {
     init(_ usb: USBCandidate, busyHint: String) throws {
         var opened: OpaquePointer?
         guard libusb_open(usb.device, &opened) == 0, let opened else {
-            throw MTPError(whoHasThePhone(usb) ?? "Found a phone but could not open it.\n" + busyHint)
+            throw whoHasThePhone(usb) ?? MTPError("Found a phone but could not open it.\n" + busyHint)
         }
         guard libusb_claim_interface(opened, usb.interface) == 0 else {
             libusb_close(opened)
-            throw MTPError(whoHasThePhone(usb) ?? "The phone is in use by another app.\n" + busyHint)
+            throw whoHasThePhone(usb) ?? MTPError("The phone is in use by another app.\n" + busyHint, reason: .heldBy([]))
         }
         handle = opened
         self.usb = usb
@@ -310,7 +323,7 @@ final class MTPSession {
     private func write(_ pointer: UnsafeMutablePointer<UInt8>?, _ count: Int) throws {
         var sent: Int32 = 0
         let rc = libusb_bulk_transfer(handle, usb.outEndpoint, pointer, Int32(count), &sent, 60_000)
-        guard rc == 0, sent == count else { throw MTPError("USB write failed: \(String(cString: libusb_error_name(rc)))") }
+        guard rc == 0, sent == count else { throw usbError("write", rc) }
     }
 
     private func read() throws -> Int {
@@ -318,7 +331,23 @@ final class MTPSession {
         let rc = buffer.withUnsafeMutableBufferPointer {
             libusb_bulk_transfer(handle, usb.inEndpoint, $0.baseAddress, Int32($0.count), &got, 120_000)
         }
-        guard rc == 0 else { throw MTPError("USB read failed: \(String(cString: libusb_error_name(rc)))") }
+        guard rc == 0 else { throw usbError("read", rc) }
         return Int(got)
+    }
+
+    /// The phone vanishing (unplugged, or switched to Charging only) gets a reason, so the app shows its connect screen.
+    private func usbError(_ what: String, _ rc: Int32) -> MTPError {
+        rc == LIBUSB_ERROR_NO_DEVICE.rawValue ? MTPError("The phone was disconnected.", reason: .noPhone)
+            : MTPError("USB \(what) failed: \(String(cString: libusb_error_name(rc)))")
+    }
+
+    /// Whether the device this session opened is still on USB. Switching the phone to Charging only (or back)
+    /// re-attaches it as a new device, so a phone being plugged in doesn't mean this session still works.
+    var isAttached: Bool {
+        var list: UnsafeMutablePointer<OpaquePointer?>?
+        let count = libusb_get_device_list(nil, &list)
+        guard count >= 0 else { return false }
+        defer { libusb_free_device_list(list, 1) }
+        return UnsafeBufferPointer(start: list, count: count).contains { $0 == usb.device }
     }
 }

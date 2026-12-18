@@ -22,8 +22,8 @@ actor PhoneService {
 
     func disconnect() { phone = nil }
 
-    /// True while a phone is plugged in, whether or not we're connected to it.
-    func isAttached() -> Bool { (try? USBCandidate.all().isEmpty) == false }
+    /// True while the phone we have open is still on USB.
+    func isAttached() -> Bool { phone?.isAttached ?? false }
 
     func run<T: Sendable>(_ work: @Sendable (Phone) throws -> T) throws -> T {
         guard let phone else { throw MTPError("The phone is disconnected.") }
@@ -41,7 +41,7 @@ final class BrowserModel {
     private(set) var storageID: UInt32?
     private(set) var path: [Entry] = []  // folders from the storage's top level down
     private(set) var entries: [Entry] = []
-    private(set) var problem: String? = "Looking for a phone…"  // why no phone is shown
+    private(set) var problem: (any Error)?  // why no phone is shown; nil while looking for the first time
     private(set) var loading = false
     private(set) var transfer: TransferProgress?
     var error: String?
@@ -55,12 +55,7 @@ final class BrowserModel {
             if storages.isEmpty {
                 await connect()
             } else if await !service.isAttached() {
-                await service.disconnect()
-                storages = []
-                storageID = nil
-                path = []
-                entries = []
-                problem = "The phone was unplugged.\n" + connectHint
+                await lose(MTPError("The phone was unplugged or switched to Charging only.", reason: .noPhone))
             }
             try? await Task.sleep(for: .seconds(2))
         }
@@ -72,9 +67,10 @@ final class BrowserModel {
             phoneName = name
             storages = found
             problem = nil
+            listingLog.notice("Connected to \(name, privacy: .public)")
             select(found.first?.id)
         } catch {
-            problem = Self.message(error)
+            problem = error
         }
     }
 
@@ -121,8 +117,19 @@ final class BrowserModel {
             func ms(_ from: ContinuousClock.Instant, _ to: ContinuousClock.Instant) -> Int { Int((to - from) / .milliseconds(1)) }
             listingLog.notice("Listed \(name, privacy: .public), \(list.count) items: waited \(ms(asked, started)) ms for the phone, fetched in \(ms(started, fetched)) ms, back on the main thread after \(ms(fetched, back)) ms, sorted in \(ms(back, .now)) ms")
         } catch {
-            self.error = Self.message(error)
+            report(error)
         }
+    }
+
+    /// Back to the connect screen, because the phone went away or a request hit something those screens explain.
+    private func lose(_ problem: any Error) async {
+        listingLog.notice("Lost the phone: \(Self.message(problem), privacy: .public)")
+        await service.disconnect()
+        storages = []
+        storageID = nil
+        path = []
+        entries = []
+        self.problem = problem
     }
 
     // MARK: Transfers
@@ -222,7 +229,11 @@ final class BrowserModel {
 
     /// Shows an error, except a cancel: the user asked for that one.
     private func report(_ error: Error) {
-        if !(error is CancellationError) { self.error = Self.message(error) }
+        if (error as? MTPError)?.reason != nil {
+            Task { await lose(error) }  // e.g. the phone was switched to Charging only mid-request: no alert, the connect screen
+        } else if !(error is CancellationError) {
+            self.error = Self.message(error)
+        }
     }
 
     private static let badName = "Names can't be empty, contain “/”, or be “.” or “..”."
