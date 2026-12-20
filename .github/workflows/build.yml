@@ -1,10 +1,11 @@
 # Builds and tests pull requests, attaches the app's disk image to the run, and publishes a release for v* tags.
 # Merges into main don't build again: a pull request's build already tests it merged into main.
+# Pull requests that only change Markdown or docs/ skip the Mac build, but its check still reports (as skipped),
+# which counts as passing for a required "build" check; a paths filter on the trigger would leave it waiting forever.
 name: Build
 
 on:
   pull_request:
-    paths-ignore: ['**.md', 'docs/**']
   push:
     tags: ['v*']
   workflow_dispatch:  # the "Run workflow" button, to build any branch by hand
@@ -17,7 +18,26 @@ permissions:
   contents: write  # publishing a release from a v* tag
 
 jobs:
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      code: ${{ steps.files.outputs.code }}
+    steps:
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          changed=$(gh pr diff "$PR" --name-only --repo "$GITHUB_REPOSITORY")
+          if grep -qvE '\.md$|^docs/' <<< "$changed"; then echo "code=true"; else echo "code=false"; fi >> "$GITHUB_OUTPUT"
+
   build:
+    needs: changes
+    # Builds unless the changes job positively found a docs-only pull request; tags and Run workflow skip that job.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
