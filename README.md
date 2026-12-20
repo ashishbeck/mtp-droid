@@ -91,8 +91,8 @@ open build/MTPdroid.app
 scripts/make-dmg.sh     # packs it into build/MTPdroid.dmg, ready to drag to Applications
 ```
 
-GitHub builds and tests every pull request the same way, and a `v*` tag (for example `v0.2.0`)
-publishes the app's disk image as a release. To build another branch, use Run workflow on the
+GitHub builds and tests every pull request the same way (except ones that only change Markdown or
+`docs/`), and a `v*` tag (for example `v0.2.0`) publishes the app's disk image as a release. To build another branch, use Run workflow on the
 Actions tab.
 
 If `swift build` says it can't find libusb, another `pkg-config` (MacPorts', for example) is
