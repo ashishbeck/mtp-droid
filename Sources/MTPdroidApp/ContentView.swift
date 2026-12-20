@@ -16,29 +16,29 @@ struct ContentView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(selection: Binding(get: { model.storageID }, set: { model.select($0) })) {
-                if !model.storages.isEmpty {
-                    Section(model.phoneName) {
-                        ForEach(model.storages) { storage in
+            List(selection: Binding(get: { model.selected }, set: { model.select($0) })) {
+                ForEach(model.phones) { phone in
+                    Section(phone.name) {
+                        ForEach(phone.storages) { storage in
                             VStack(alignment: .leading) {
                                 Text(storage.name)
                                 Text("\(bytes(storage.free)) free of \(bytes(storage.capacity))")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
-                            .tag(storage.id)
+                            .tag(StorageRef(phone: phone.id, storage: storage.id))
                         }
                     }
                 }
             }
             .navigationSplitViewColumnWidth(min: 180, ideal: 210)
         } detail: {
-            if let problem = model.problem {
-                UnavailableView(problem: problem)
-            } else if model.storages.isEmpty {
-                ProgressView("Looking for a phone…")
-            } else {
+            if !model.phones.isEmpty {
                 browser
+            } else if let problem = model.problem {
+                UnavailableView(problem: problem)
+            } else {
+                ProgressView("Looking for a phone…")
             }
         }
         .alert("Something went wrong", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
