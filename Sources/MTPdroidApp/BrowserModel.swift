@@ -68,6 +68,9 @@ final class BrowserModel {
     private(set) var phones: [ConnectedPhone] = []
     private(set) var selected: StorageRef?  // the storage being browsed
     private(set) var path: [Entry] = []  // folders from the storage's top level down
+    /// The folder each storage was left in, so switching back returns there. Memory only, and dropped when its
+    /// phone goes: folder IDs last only as long as the phone's connection.
+    private var paths: [StorageRef: [Entry]] = [:]
     private(set) var entries: [Entry] = []
     /// Why a phone on USB can't be used; the window shows it while no phone is open. Nil while looking for the first time.
     private(set) var problem: (any Error)?
@@ -131,8 +134,9 @@ final class BrowserModel {
 
     func select(_ ref: StorageRef?) {
         guard ref != selected else { return }
+        if let selected { paths[selected] = path }
         selected = ref
-        path = []
+        path = ref.flatMap { paths[$0] } ?? []
         reload()
     }
 
@@ -182,6 +186,7 @@ final class BrowserModel {
         listingLog.notice("Lost \(phone.name, privacy: .public): \(Self.message(problem), privacy: .public)")
         await service.disconnect(key)
         phones.removeAll { $0.id == key }
+        paths = paths.filter { $0.key.phone != key }
         self.problem = problem
         guard selected?.phone == key else { return }
         selected = nil
